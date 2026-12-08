@@ -16,7 +16,7 @@
 
 程序运行在另一台常开的 Linux amd64 设备、NAS 或虚拟机中，与目标电脑处于同一广播域，或已正确配置广播转发。目标电脑 BIOS 和网卡须启用 WoL，关机后保持待机供电。Linux Docker 使用 host 网络，虚拟机使用桥接网络。
 
-当前服务器 `192.168.1.99/21` 对应网段 `192.168.0.0/21`、广播 `192.168.7.255`，用户已确认其他电脑均在此局域网。其他网络部署时按实际子网配置。网页中的用户归属用于隔离平台数据，不会验证局域网中某个 MAC 的实际物理所有权。
+本文的 IP、网段和部署路径均为示例，使用时请替换为实际环境。例如，服务器地址为 `192.168.50.10/24` 时，对应网段为 `192.168.50.0/24`，广播地址为 `192.168.50.255`；目标电脑应位于可接收此广播的局域网。网页中的用户归属用于隔离平台数据，不会验证局域网中某个 MAC 的实际物理所有权。
 
 浏览器本身不能直接向局域网广播，部署设备负责发送。外网使用可通过 VPN 访问服务；普通公网主机通常不能唤醒家中电脑。
 
@@ -42,11 +42,13 @@ cp config.example.json config.json
 ./wolweb-linux-amd64 -listen 0.0.0.0:8080 -config config.json -db ./data/wolweb.db
 ```
 
+例如，允许唤醒上述示例局域网中的设备：
+
 ```json
 {
   "title": "唤醒工作台",
   "registration_enabled": true,
-  "allowed_networks": ["192.168.0.0/21"]
+  "allowed_networks": ["192.168.50.0/24"]
 }
 ```
 
@@ -78,11 +80,16 @@ cp config.example.json config.json
 
 会话保存在内存，12 小时过期，使用 HttpOnly、SameSite=Strict Cookie。写操作检查 CSRF 和来源；认证操作按实际连接来源及类别限制每分钟8次，哈希认证最多2路并发。不信任 `X-Forwarded-For`，同一反向代理后的访客共用对应限额。HTTPS反向代理须保留原始 `Host`。可信局域网或 VPN 可以使用 HTTP，公网入口应配置 HTTPS。
 
-## 当前 Supervisor 部署
+## Supervisor 部署示例
 
-页面：[http://192.168.1.99:8090](http://192.168.1.99:8090)，VPN地址：[http://192.168.13.1:8090](http://192.168.13.1:8090)。服务监听 `0.0.0.0:8090`，同时接收局域网和VPN接口请求，访问范围由现有防火墙限制；客户端需有到对应地址的网络路由。服务以普通系统用户 `wolweb` 运行，不需要原始套接字或额外 capabilities。
+假设部署设备的局域网 IP 为 `192.168.50.10`，VPN IP 为 `10.8.0.1`，HTTP 端口为 `8090`，则访问地址分别为：
 
-| 项目 | 路径 |
+- 局域网示例：[http://192.168.50.10:8090](http://192.168.50.10:8090)
+- VPN 示例：[http://10.8.0.1:8090](http://10.8.0.1:8090)
+
+模板使用 `-listen 0.0.0.0:8090`，同时接收局域网和VPN接口请求。部署时需配置防火墙限制访问来源，客户端需有到对应地址的网络路由。网页访问来源与 `allowed_networks` 的用途不同：后者限制设备的广播、探测和发送源 IP，无需仅为了通过VPN访问网页而添加VPN网段。服务以普通系统用户 `wolweb` 运行，不需要原始套接字或额外 capabilities。
+
+| 项目 | 示例路径 |
 | --- | --- |
 | 程序 | `/data/server/WoL/wolweb` |
 | 平台配置 | `/data/server/WoL/config.json` |
@@ -91,9 +98,9 @@ cp config.example.json config.json
 | 日志 | `/data/server/WoL/logs/wolweb.log` |
 | 旧初始化密码文件 | `/data/server/WoL/secrets/password`，升级后不再控制登录密码 |
 
-从0.1.1升级时，保留原有初始化环境变量和旧`devices`列表，新建属主`wolweb`、权限0700的`data`目录，使用`-db`指定数据库。首次启动将原`admin`及原密码、设备导入 SQLite；之后不会重复导入，也不会恢复已删除的设备。程序和配置升级前须备份，旧版不能直接使用新版数据库。
+从0.1.1升级时，保留原有初始化环境变量和旧`devices`列表，新建属主`wolweb`、权限0700的`data`目录，使用`-db`指定数据库。首次启动将原登录账号及原密码、设备导入 SQLite，原账号成为管理员；之后不会重复导入，也不会恢复已删除的设备。程序和配置升级前须备份，旧版不能直接使用新版数据库。
 
-模板位于 `deploy/wolweb.supervisor.conf`。在其他机器部署需调整监听地址和路径，并按实际访问来源设置防火墙；初始管理员也可通过网页创建。Supervisor 配置 `autostart=true`、`autorestart=true`，当前服务器Supervisor已启用开机启动。
+模板位于 `deploy/wolweb.supervisor.conf`。部署时需调整监听地址和路径，并按实际访问来源设置防火墙；初始管理员也可通过网页创建。Supervisor 配置 `autostart=true`、`autorestart=true`，还需确保宿主机上的Supervisor自身已启用开机启动。
 
 ```bash
 supervisorctl status wolweb
