@@ -1,0 +1,23 @@
+[Unit]
+Description=WoL Web Wake-on-LAN service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/wolweb/wolweb.env
+StateDirectory=wolweb
+ExecStart=/opt/wolweb/wolweb -listen 0.0.0.0:8080 -config /etc/wolweb/config.json -db /var/lib/wolweb/wolweb.db
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

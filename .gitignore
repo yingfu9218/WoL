@@ -1,0 +1,9 @@
+/dist/
+/config.json
+/.env
+*.log
+/wolweb
+/data/
+*.db
+*.db-wal
+*.db-shm

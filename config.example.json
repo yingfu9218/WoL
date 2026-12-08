@@ -1,0 +1,5 @@
+{
+  "title": "唤醒工作台",
+  "registration_enabled": true,
+  "allowed_networks": ["192.168.0.0/21"]
+}
